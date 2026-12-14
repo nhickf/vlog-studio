@@ -12,6 +12,7 @@ data class AppSettings(
     val outputFolder: String = File(System.getProperty("user.home"), "Videos").path,
     val githubToken: String = "",              // read-only token while the repo is private
     val autoCheckUpdates: Boolean = true,
+    val advancedMode: Boolean = false,         // false = guided step-by-step mode
 )
 
 object SettingsStore {

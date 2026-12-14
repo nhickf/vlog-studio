@@ -42,9 +42,51 @@ private val icons: Map<Screen, ImageVector> = mapOf(
 
 @Composable
 fun App(state: AppState) {
+    val settings by state.settings.collectAsState()
+    val message by state.message.collectAsState()
+    Column(Modifier.fillMaxSize()) {
+        TopBar(state)
+        UpdateBanner(state)
+        Box(Modifier.weight(1f)) {
+            if (settings.advancedMode) AdvancedApp(state)
+            else Box(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 16.dp)) { GuidedMode(state) }
+        }
+        message?.let {
+            Row(Modifier.fillMaxWidth().background(Color(0xFF33302A)).padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(it, Modifier.weight(1f))
+                TextButton({ state.message.value = null }) { Text("OK") }
+            }
+        }
+        if (settings.advancedMode) JobsPanel(state)
+    }
+}
+
+@Composable
+fun TopBar(state: AppState) {
+    val settings by state.settings.collectAsState()
+    val project by state.project.collectAsState()
+    Surface(tonalElevation = 2.dp) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Movie, null, tint = Sun); Spacer(Modifier.width(8.dp))
+            Text("Vlog Studio", fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            project?.let { Text("  ·  ${it.name}", color = Color.Gray) }
+            Spacer(Modifier.weight(1f))
+            Text("Guided", color = if (!settings.advancedMode) Sun else Color.Gray, fontSize = 14.sp)
+            Switch(settings.advancedMode, { state.saveSettings(settings.copy(advancedMode = it)) }, Modifier.padding(horizontal = 8.dp))
+            Text("Advanced", color = if (settings.advancedMode) Sun else Color.Gray, fontSize = 14.sp)
+            Spacer(Modifier.width(12.dp))
+            IconButton({ state.saveSettings(settings.copy(advancedMode = true)); state.screen.value = Screen.SETTINGS }) {
+                Icon(Icons.Filled.Settings, "Settings")
+            }
+        }
+    }
+}
+
+@Composable
+fun AdvancedApp(state: AppState) {
     val screen by state.screen.collectAsState()
     val project by state.project.collectAsState()
-    val message by state.message.collectAsState()
     Row(Modifier.fillMaxSize()) {
         NavigationRail {
             Spacer(Modifier.height(8.dp))
@@ -57,7 +99,6 @@ fun App(state: AppState) {
             }
         }
         Column(Modifier.weight(1f).fillMaxHeight()) {
-            UpdateBanner(state)
             Box(Modifier.weight(1f).fillMaxWidth().padding(20.dp)) {
                 when (screen) {
                     Screen.DASHBOARD -> DashboardScreen(state)
@@ -71,14 +112,6 @@ fun App(state: AppState) {
                     Screen.SETTINGS -> SettingsScreen(state)
                 }
             }
-            message?.let {
-                Row(Modifier.fillMaxWidth().background(Color(0xFF33302A)).padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(it, Modifier.weight(1f))
-                    TextButton({ state.message.value = null }) { Text("OK") }
-                }
-            }
-            JobsPanel(state)
         }
     }
 }

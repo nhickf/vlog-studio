@@ -42,7 +42,7 @@ fun PrivacyScreen(state: AppState) {
 }
 
 @Composable
-private fun BlurReviewRow(state: AppState, p: Project, seg: Segment, rev: Int) {
+internal fun BlurReviewRow(state: AppState, p: Project, seg: Segment, rev: Int) {
     val clip = p.clip(seg.clipId)
     val faces = remember(p.folder) { state.faces(p) }
     val scan by produceState<FaceScan?>(null, seg.clipId, seg.inSec, seg.outSec, rev) {

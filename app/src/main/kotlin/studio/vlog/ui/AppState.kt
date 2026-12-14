@@ -111,7 +111,7 @@ class AppState {
 
     // ---------- project ----------
 
-    fun openFolder(folder: File) = launchJob("Open ${folder.name}") {
+    fun openFolder(folder: File, autoPrepare: Boolean = true) = launchJob("Open ${folder.name}") {
         val ff = ff()
         val existing = ProjectStore.load(folder)
         val videos = folder.listFiles { f -> f.isFile && f.extension.lowercase() in setOf("mp4", "mov", "mkv", "m4v") }
@@ -131,6 +131,7 @@ class AppState {
         ProjectStore.save(p); project.value = p
         saveSettings(settings.value.copy(recentProjects = (listOf(folder.path) + settings.value.recentProjects).distinct().take(8)))
         screen.value = Screen.DASHBOARD
+        if (autoPrepare) doPrepareIfNeeded()
     }
 
     // Each step is a suspend function so the Dashboard's Auto-edit can chain them in one job.
@@ -209,6 +210,48 @@ class AppState {
             }
         }
         message.value = "Shorts saved in ${dir.path}"
+    }
+
+    private suspend fun Reporter.doPrepareIfNeeded() {
+        val p = project.value ?: return
+        val m = runCatching { media(p) }.getOrNull() ?: return
+        if (p.clips.any { !m.previewOf(it).exists() || m.thumbs(it).isEmpty() }) doPrepare()
+    }
+
+    fun previewsReady(p: Project): Boolean {
+        val m = runCatching { media(p) }.getOrNull() ?: return false
+        return p.clips.isNotEmpty() && p.clips.all { m.previewOf(it).exists() && m.thumbs(it).isNotEmpty() }
+    }
+
+    /** Claude cut for guided mode: stays on the current screen and calls [onDone] when finished. */
+    fun suggestCutThen(brief: String, minutes: Double, onDone: () -> Unit) = launchJob("Claude is picking the best moments") {
+        doSuggest(brief, minutes); onDone()
+    }
+
+    /** Guided mode "I'll pick myself": each tapped thumbnail keeps [everySec] seconds; neighbours join into one shot. */
+    fun cutFromPicks(picks: Map<String, Set<Double>>, everySec: Double = 4.0) = updateProject { p ->
+        val segs = mutableListOf<Segment>()
+        for (clip in p.clips) {
+            val times = picks[clip.id].orEmpty().sorted()
+            var start: Double? = null; var end = 0.0
+            for (t in times) {
+                if (start != null && t <= end + 0.01) { end = minOf(t + everySec, clip.durationSec); continue }
+                start?.let { segs += Segment("s%02d".format(segs.size), clip.id, it, end) }
+                start = t; end = minOf(t + everySec, clip.durationSec)
+            }
+            start?.let { segs += Segment("s%02d".format(segs.size), clip.id, it, end) }
+        }
+        val labelled = segs.mapIndexed { i, s -> when (i) { 0 -> s.copy(label = "title"); segs.lastIndex -> s.copy(label = "end"); else -> s } }
+        p.copy(segments = labelled)
+    }
+
+    fun setBlurForAll(mode: BlurMode) = updateProject { p -> p.copy(segments = p.segments.map { it.copy(blur = mode) }) }
+
+    fun installFfmpeg() = launchJob("Install video engine (ffmpeg)") {
+        step("Installing with winget - this takes a minute…", 0.3f)
+        log(Ffmpeg.installWithWinget().takeLast(400))
+        if (Ffmpeg.locate(settings.value.ffmpegPath) == null) error("ffmpeg still not found. Restart the app, or set its path in Settings.")
+        step("Installed", 1f)
     }
 
     fun prepare() = launchJob("Make previews & thumbnails") { doPrepare() }

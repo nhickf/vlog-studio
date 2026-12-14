@@ -100,6 +100,7 @@ data class Project(
     val publish: PublishInfo = PublishInfo(),
     val render: RenderSettings = RenderSettings(),
     val lastRender: String? = null,     // path of the last finished vlog
+    val wizardStep: Int = 0,            // where the guided mode was left
 ) {
     fun clip(id: String) = clips.first { it.id == id }
     val totalDuration: Double get() = segments.sumOf { it.outDuration }
