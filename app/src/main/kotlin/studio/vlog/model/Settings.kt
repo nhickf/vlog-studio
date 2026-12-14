@@ -13,6 +13,9 @@ data class AppSettings(
     val githubToken: String = "",              // read-only token while the repo is private
     val autoCheckUpdates: Boolean = true,
     val advancedMode: Boolean = false,         // false = guided step-by-step mode
+    val facelessWorkspace: String = File(System.getProperty("user.home"), "Videos/My Daily Dose").path,
+    val facelessOutput: String = File("G:/My Drive/YouTube Uploads (Claude)").takeIf { it.isDirectory }?.path
+        ?: File(System.getProperty("user.home"), "Videos").path,
 )
 
 object SettingsStore {

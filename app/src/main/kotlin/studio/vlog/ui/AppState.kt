@@ -14,6 +14,8 @@ enum class Screen(val title: String) {
     EXPORT("Export"), SHORTS("Shorts"), PUBLISH("Publish"), SETTINGS("Settings")
 }
 
+enum class GMode { HOME, VLOG, SHORTS, FACELESS }
+
 enum class JobStatus { RUNNING, DONE, FAILED, CANCELLED }
 
 data class JobInfo(
@@ -30,6 +32,7 @@ class AppState {
     val message = MutableStateFlow<String?>(null)
     /** Bumped when files on disk change so images reload. */
     val revision = MutableStateFlow(0)
+    val gmode = MutableStateFlow(GMode.HOME)
     val update = MutableStateFlow<Updater.Release?>(null)
     val updateStatus = MutableStateFlow("")
 
@@ -282,6 +285,137 @@ class AppState {
         val out = File(settings.value.outputFolder, "${p.name} thumbnail ${atSec.toInt()}s.jpg")
         Cards.thumbnail(img, out, big, small)
         onDone(out)
+    }
+
+
+    // ================= Shorts from any video =================
+
+    data class ShortsSession(
+        val video: String, val durationSec: Double, val frames: List<Media.Thumb> = emptyList(),
+        val brief: String = "", val shorts: List<ShortClip> = emptyList(), val style: ShortStyle = ShortStyle(),
+        val step: Int = 0, val made: List<String> = emptyList(),
+    )
+    val shortsSession = MutableStateFlow<ShortsSession?>(null)
+    private fun shortsWork(video: File) = File(SettingsStore.cacheDir, "shorts/" + video.nameWithoutExtension.replace(Regex("[^A-Za-z0-9_-]"), "_"))
+    fun shortsOutDir(video: File) = File(settings.value.outputFolder, "${video.nameWithoutExtension} Shorts")
+
+    fun openShortsVideo(video: File) = launchJob("Get the video ready") {
+        val ff = ff()
+        val info = ff.probe(video)
+        val every = if (info.duration > 900) 5.0 else 3.0
+        step("Looking through the video…", 0.1f)
+        val frames = Media(ff, shortsWork(video)).framesOf(video, every, File(shortsWork(video), "frames"), info.duration) { progress(0.1f + it * 0.9f) }
+        shortsSession.value = ShortsSession(video.path, info.duration, frames, step = 1)
+    }
+
+    fun updateShorts(f: (ShortsSession) -> ShortsSession) = shortsSession.update { it?.let(f) }
+
+    fun suggestShorts(brief: String, count: Int) = launchJob("Claude is finding the best moments") {
+        val ss = shortsSession.value ?: return@launchJob
+        step("Looking at ${ss.frames.size} frames…", 0.3f)
+        val picks = Claude(settings.value.anthropicApiKey, settings.value.claudeModel).suggestShorts(ss.frames, ss.durationSec, brief, count)
+        require(picks.isNotEmpty()) { "Claude found no moments. Try again or pick them yourself." }
+        updateShorts { it.copy(brief = brief, shorts = picks.mapIndexed { i, p -> ShortClip("short${i + 1}", p.start, p.end, hook = p.hook, caption = p.why) }, step = 2) }
+    }
+
+    fun makeShortsNow() = launchJob("Make Shorts") {
+        val ss = shortsSession.value ?: return@launchJob
+        val video = File(ss.video)
+        val outDir = shortsOutDir(video)
+        val made = mutableListOf<String>()
+        val n = ss.shorts.size.coerceAtLeast(1)
+        ss.shorts.forEachIndexed { i, sh ->
+            val out = File(outDir, "${sh.id}.mp4")
+            ShortMaker(ff(), File(shortsWork(video), sh.id), this::log).render(video, sh, ss.style, out) { s, p ->
+                step("Short ${i + 1}/${ss.shorts.size}: $s", (i + p) / n)
+            }
+            made += out.path
+            updateShorts { it.copy(made = made.toList()) }
+        }
+        message.value = "${made.size} Shorts saved in ${outDir.path}"
+    }
+
+    // ================= Faceless Shorts (My Daily Dose) =================
+
+    data class FacelessSession(
+        val step: Int = 0, val topic: Faceless.Topic? = null, val customTopic: String = "",
+        val episode: String? = null, val problems: List<String> = emptyList(),
+        val voiceSec: Double? = null, val sheet: String? = null, val final: String? = null,
+    )
+    val faceless = MutableStateFlow(FacelessSession())
+    fun facelessEngine() = Faceless(File(settings.value.facelessWorkspace), Ffmpeg.locate(settings.value.ffmpegPath)?.parentFile)
+    fun updateFaceless(f: (FacelessSession) -> FacelessSession) = faceless.update(f)
+
+    fun setupFaceless() = launchJob("Install the faceless engine") {
+        facelessEngine().setup(this::log) { s, p -> step(s, p) }
+        revision.update { it + 1 }
+    }
+
+    fun writeEpisode() = launchJob("Claude is researching and writing") {
+        val fs = faceless.value
+        val f = facelessEngine(); f.initWorkspace()
+        val topic = fs.topic?.text ?: fs.customTopic.trim().ifBlank { error("Pick or type a topic first.") }
+        val n = f.nextEpisodeNumber()
+        val next = f.topics().filter { it.state == ' ' && it.text != topic }.firstOrNull()?.text
+        val claude = Claude(settings.value.anthropicApiKey, settings.value.claudeModel)
+        step("Researching \"$topic\" on the web and writing the script… (2-4 min)", 0.1f)
+        var json = claude.writeEpisode(topic, n, next, Faceless.spec(), Faceless.example())
+        val name = topic.substringBefore(':').trim().ifBlank { topic }
+        val file = File(f.episodesDir, f.slugFor(n, name) + ".json")
+        var problems: List<String> = emptyList()
+        for (attempt in 0..2) {
+            file.writeText(json)
+            step("Checking the script…", 0.7f + attempt * 0.1f)
+            problems = f.check(file)
+            if (problems.isEmpty() || attempt == 2) break
+            step("Fixing ${problems.size} problem(s)…", 0.75f + attempt * 0.1f)
+            json = claude.fixEpisode(json, problems, Faceless.spec())
+        }
+        updateFaceless { it.copy(episode = file.path, problems = problems, voiceSec = null, sheet = null, final = null, step = 2) }
+    }
+
+    fun recheckEpisode() = launchJob("Check the script") {
+        val ep = faceless.value.episode?.let(::File) ?: return@launchJob
+        val problems = facelessEngine().check(ep)
+        updateFaceless { it.copy(problems = problems) }
+    }
+
+    fun facelessVoice() = launchJob("Make the voice") {
+        val ep = faceless.value.episode?.let(::File) ?: return@launchJob
+        step("The AI voice is reading the script…", 0.2f)
+        val out = facelessEngine().make("voice", ep) { log(it) }
+        updateFaceless { it.copy(voiceSec = facelessEngine().parseVoiceLength(out)) }
+    }
+
+    fun facelessStills() = launchJob("Make preview frames") {
+        val ep = faceless.value.episode?.let(::File) ?: return@launchJob
+        val f = facelessEngine()
+        step("Drawing preview frames…", 0.3f)
+        f.make("stills", ep) { log(it) }
+        updateFaceless { it.copy(sheet = File(f.buildDir(ep), "sheet.png").path) }
+        revision.update { it + 1 }
+    }
+
+    fun facelessRender() = launchJob("Make the faceless Short") {
+        val fs = faceless.value
+        val ep = fs.episode?.let(::File) ?: return@launchJob
+        val f = facelessEngine()
+        f.make("render", ep) { line ->
+            log(line)
+            Regex("""scene (\d+)/(\d+) rendered""").find(line)?.let { m ->
+                val a = m.groupValues[1].toFloat(); val b = m.groupValues[2].toFloat()
+                step("Scene ${a.toInt()} of ${b.toInt()} done", a / b * 0.95f)
+            }
+        }
+        val final = f.finalFile(ep) ?: error("The render finished but the video wasn't found.")
+        val dest = File(settings.value.facelessOutput, final.name)
+        dest.parentFile.mkdirs(); final.copyTo(dest, overwrite = true)
+        fs.topic?.let { t -> f.markTopic(t, 'x') }
+        val o = ProjectStore.json.parseToJsonElement(ep.readText()) as kotlinx.serialization.json.JsonObject
+        f.logPublished((o["episode"] as kotlinx.serialization.json.JsonPrimitive).content.toInt(),
+            (o["topic"] as kotlinx.serialization.json.JsonPrimitive).content, dest)
+        updateFaceless { it.copy(final = dest.path) }
+        message.value = "Saved: ${dest.path}"
     }
 
     fun newSegmentId(p: Project): String {

@@ -1,0 +1,476 @@
+{
+  "episode": 1,
+  "topic": "CrowdStrike",
+  "title": "CrowdStrike: How One Missing Number Crashed 8.5 Million PCs #shorts",
+  "description": "July 19, 2024: one routine CrowdStrike update blue-screened millions of Windows machines, grounded flights and cost billions. The cause came down to 20 vs 21. Here's what happened, and the lesson every developer should take from it.\n\nSources:\n- CrowdStrike, Channel File 291 Root Cause Analysis (Aug 6, 2024): https://crowdstrike.com/wp-content/uploads/2024/08/Channel-File-291-Incident-Root-Cause-Analysis-08.06.2024.pdf\n- CrowdStrike, Preliminary Post Incident Review summary (Jul 24, 2024): https://crowdstrike.com/wp-content/uploads/2024/07/CrowdStrike-PIR-Executive-Summary.pdf\n- Microsoft, Helping our customers through the CrowdStrike outage (Jul 20, 2024): https://blogs.microsoft.com/blog/2024/07/20/helping-our-customers-through-the-crowdstrike-outage/\n- Axios, Fortune 500 lost an estimated $5.4B in CrowdStrike outage (Jul 24, 2024): https://www.axios.com/2024/07/24/fortune-500-crowdstrike-outage-impact\n- NBC News, Delta says chaos after CrowdStrike outage cost it $550 million (Aug 8, 2024): https://www.nbcnews.com/business/business-news/delta-says-chaos-crowdstrike-outage-cost-550-million-rcna165864\n- CIO Dive, CrowdStrike's flawed update was live for 78 minutes (Jul 2024): https://www.ciodive.com/news/crowdstrike-flawed-update-78-minutes/722160/\n\n#crowdstrike #techscandal #programming #softwareengineering #outage",
+  "tags": [
+    "crowdstrike",
+    "crowdstrike outage",
+    "blue screen",
+    "windows outage",
+    "tech scandal",
+    "software bug",
+    "programming",
+    "shorts"
+  ],
+  "next": {
+    "title": "NEXT:  KNIGHT CAPITAL",
+    "subtitle": "The bad deploy that sank a trading firm"
+  },
+  "sources": {
+    "rca": {
+      "outlet": "CrowdStrike",
+      "title": "External Technical Root Cause Analysis: Channel File 291",
+      "date": "2024-08-06",
+      "url": "https://crowdstrike.com/wp-content/uploads/2024/08/Channel-File-291-Incident-Root-Cause-Analysis-08.06.2024.pdf"
+    },
+    "pir": {
+      "outlet": "CrowdStrike",
+      "title": "Preliminary Post Incident Review: Executive Summary",
+      "date": "2024-07-24",
+      "url": "https://crowdstrike.com/wp-content/uploads/2024/07/CrowdStrike-PIR-Executive-Summary.pdf"
+    },
+    "microsoft": {
+      "outlet": "Microsoft",
+      "title": "Helping our customers through the CrowdStrike outage",
+      "date": "2024-07-20",
+      "url": "https://blogs.microsoft.com/blog/2024/07/20/helping-our-customers-through-the-crowdstrike-outage/"
+    },
+    "axios": {
+      "outlet": "Axios",
+      "title": "Fortune 500 lost an estimated $5.4B in CrowdStrike outage",
+      "date": "2024-07-24",
+      "url": "https://www.axios.com/2024/07/24/fortune-500-crowdstrike-outage-impact"
+    },
+    "nbc": {
+      "outlet": "NBC News",
+      "title": "Delta says chaos after CrowdStrike outage cost it $550 million",
+      "date": "2024-08-08",
+      "url": "https://www.nbcnews.com/business/business-news/delta-says-chaos-crowdstrike-outage-cost-550-million-rcna165864"
+    },
+    "ciodive": {
+      "outlet": "CIO Dive",
+      "title": "CrowdStrike's flawed update was live for 78 minutes",
+      "date": "2024-07-22",
+      "url": "https://www.ciodive.com/news/crowdstrike-flawed-update-78-minutes/722160/"
+    }
+  },
+  "claims": {
+    "window": {
+      "claim": "The faulty update was published 04:09 UTC and reverted 05:27 UTC on July 19, 2024 (78 minutes).",
+      "sources": [
+        "pir",
+        "ciodive"
+      ]
+    },
+    "release": {
+      "claim": "On July 19, 2024 CrowdStrike published a Rapid Response Content update for its Falcon sensor on Windows.",
+      "sources": [
+        "pir"
+      ]
+    },
+    "devices": {
+      "claim": "Microsoft estimated the update affected 8.5 million Windows devices.",
+      "sources": [
+        "microsoft"
+      ]
+    },
+    "fields": {
+      "claim": "The new IPC Template Type defined 21 input fields; the integration code supplied only 20.",
+      "sources": [
+        "rca"
+      ]
+    },
+    "oob": {
+      "claim": "Reading the 21st value caused an out-of-bounds memory read that crashed the system.",
+      "sources": [
+        "rca"
+      ]
+    },
+    "sectors": {
+      "claim": "All Fortune 500 airlines and about 75% of top healthcare organizations and banks were affected.",
+      "sources": [
+        "axios"
+      ]
+    },
+    "delta": {
+      "claim": "Delta canceled about 7,000 flights over five days.",
+      "sources": [
+        "nbc"
+      ]
+    },
+    "manual": {
+      "claim": "Reverting the update did not fix machines that had already crashed; they needed manual remediation.",
+      "sources": [
+        "ciodive"
+      ]
+    },
+    "losses": {
+      "claim": "Parametrix estimated $5.4B in losses for Fortune 500 companies, excluding Microsoft.",
+      "sources": [
+        "axios"
+      ]
+    },
+    "deltacost": {
+      "claim": "Delta said the outage cost it $550 million ($380M revenue + $170M expense).",
+      "sources": [
+        "nbc"
+      ]
+    }
+  },
+  "scenes": [
+    {
+      "beat": "hook",
+      "chapter": "",
+      "backdrop": "servers",
+      "lines": [
+        {
+          "text": "One file. Seventy-eight minutes.",
+          "claims": [
+            "window"
+          ]
+        },
+        {
+          "text": "8.5 million computers crashed.",
+          "say": "Eight point five million computers crashed.",
+          "claims": [
+            "devices"
+          ]
+        },
+        {
+          "text": "And it came down to the number twenty-one.",
+          "claims": [
+            "fields"
+          ]
+        }
+      ],
+      "elements": [
+        {
+          "type": "text",
+          "text": "78 MINUTES",
+          "y": 600,
+          "size": 150,
+          "color": "red",
+          "until": 1,
+          "claims": [
+            "window"
+          ]
+        },
+        {
+          "type": "counter",
+          "at": 1,
+          "to": 8500000,
+          "y": 640,
+          "size": 120,
+          "label": "WINDOWS DEVICES DOWN",
+          "until": 2,
+          "claims": [
+            "devices"
+          ]
+        },
+        {
+          "type": "text",
+          "text": "21",
+          "at": 2,
+          "y": 700,
+          "size": 360,
+          "color": "red",
+          "claims": [
+            "fields"
+          ]
+        },
+        {
+          "type": "text",
+          "text": "THE NUMBER THAT BROKE IT",
+          "at": 2,
+          "delay": 0.3,
+          "y": 950,
+          "size": 40,
+          "weight": "Bold",
+          "color": "gray"
+        }
+      ]
+    },
+    {
+      "beat": "rise",
+      "chapter": "The Update",
+      "backdrop": "code",
+      "lines": [
+        {
+          "text": "On July 19th, 2024, CrowdStrike pushed a routine update",
+          "claims": [
+            "release"
+          ]
+        },
+        {
+          "text": "to its Falcon security sensor on Windows.",
+          "claims": [
+            "release"
+          ]
+        }
+      ],
+      "elements": [
+        {
+          "type": "text",
+          "text": "JULY 19, 2024",
+          "y": 540,
+          "size": 104,
+          "claims": [
+            "release"
+          ]
+        },
+        {
+          "type": "text",
+          "text": "A ROUTINE CONTENT UPDATE",
+          "delay": 0.5,
+          "y": 650,
+          "size": 40,
+          "weight": "Bold",
+          "color": "gray"
+        },
+        {
+          "type": "icon",
+          "name": "chip",
+          "at": 1,
+          "y": 960,
+          "label": "FALCON",
+          "color": "red",
+          "scale": 0.9
+        }
+      ]
+    },
+    {
+      "beat": "secret",
+      "chapter": "The Bug",
+      "backdrop": "servers",
+      "lines": [
+        {
+          "text": "The new template expected twenty-one input fields.",
+          "claims": [
+            "fields"
+          ]
+        },
+        {
+          "text": "The code feeding it supplied twenty.",
+          "claims": [
+            "fields"
+          ]
+        },
+        {
+          "text": "The sensor read past the end of its memory, and Windows crashed.",
+          "claims": [
+            "oob"
+          ]
+        }
+      ],
+      "elements": [
+        {
+          "type": "text",
+          "text": "TEMPLATE: 21 FIELDS",
+          "y": 520,
+          "size": 68,
+          "claims": [
+            "fields"
+          ]
+        },
+        {
+          "type": "text",
+          "text": "CODE SUPPLIED: 20",
+          "at": 1,
+          "y": 630,
+          "size": 68,
+          "color": "red",
+          "claims": [
+            "fields"
+          ]
+        },
+        {
+          "type": "icon",
+          "name": "warning",
+          "at": 2,
+          "y": 900,
+          "color": "red",
+          "scale": 0.9
+        },
+        {
+          "type": "stamp",
+          "text": "OUT OF BOUNDS",
+          "at": 2,
+          "delay": 1.2,
+          "y": 1160,
+          "size": 76
+        }
+      ]
+    },
+    {
+      "beat": "crack",
+      "chapter": "The Fallout",
+      "backdrop": "crowd",
+      "lines": [
+        {
+          "text": "Airlines, hospitals and banks woke up to blue screens.",
+          "claims": [
+            "sectors"
+          ]
+        },
+        {
+          "text": "Delta canceled about seven thousand flights in five days.",
+          "claims": [
+            "delta"
+          ]
+        },
+        {
+          "text": "And every crashed PC had to be fixed by hand.",
+          "claims": [
+            "manual"
+          ]
+        }
+      ],
+      "elements": [
+        {
+          "type": "list",
+          "y": 560,
+          "gap": 120,
+          "size": 60,
+          "until": 1,
+          "items": [
+            {
+              "text": "Airlines"
+            },
+            {
+              "text": "Hospitals",
+              "delay": 0.5
+            },
+            {
+              "text": "Banks",
+              "delay": 1.0
+            }
+          ],
+          "claims": [
+            "sectors"
+          ]
+        },
+        {
+          "type": "counter",
+          "at": 1,
+          "to": 7000,
+          "suffix": " FLIGHTS",
+          "y": 640,
+          "size": 110,
+          "color": "red",
+          "label": "DELTA CANCELLATIONS, 5 DAYS",
+          "until": 2,
+          "claims": [
+            "delta"
+          ]
+        },
+        {
+          "type": "stamp",
+          "text": "MANUAL FIX",
+          "at": 2,
+          "y": 720,
+          "size": 96,
+          "angle": 8,
+          "claims": [
+            "manual"
+          ]
+        }
+      ]
+    },
+    {
+      "beat": "collapse",
+      "chapter": "The Cost",
+      "backdrop": "money",
+      "lines": [
+        {
+          "text": "Insurer Parametrix put Fortune 500 losses at $5.4 billion.",
+          "say": "Insurer Parametrix put Fortune five hundred losses at five point four billion dollars.",
+          "claims": [
+            "losses"
+          ]
+        },
+        {
+          "text": "Delta alone said it lost $550 million.",
+          "say": "Delta alone said it lost five hundred fifty million dollars.",
+          "claims": [
+            "deltacost"
+          ]
+        }
+      ],
+      "elements": [
+        {
+          "type": "counter",
+          "to": 5.4,
+          "decimals": 1,
+          "prefix": "$",
+          "suffix": "B",
+          "y": 660,
+          "size": 220,
+          "label": "FORTUNE 500 LOSSES (EST.)",
+          "claims": [
+            "losses"
+          ]
+        },
+        {
+          "type": "text",
+          "text": "DELTA: $550M",
+          "at": 1,
+          "y": 1010,
+          "size": 90,
+          "color": "red",
+          "claims": [
+            "deltacost"
+          ]
+        }
+      ]
+    },
+    {
+      "beat": "lesson",
+      "chapter": "The Lesson",
+      "backdrop": "code",
+      "lines": [
+        "The lesson for every builder:",
+        "never trust input you didn't count.",
+        "Check your bounds, and roll out in stages."
+      ],
+      "elements": [
+        {
+          "type": "terminal",
+          "filename": "Lesson.kt",
+          "bottom": 1000,
+          "highlight": [
+            "require",
+            "getOrNull"
+          ],
+          "lines": [
+            [
+              0,
+              "// lesson for every builder"
+            ],
+            [
+              1,
+              "require(input.size == expected)"
+            ],
+            [
+              2,
+              "input.getOrNull(i) ?: return"
+            ],
+            [
+              2,
+              "rollout(stages = 1..100)"
+            ]
+          ]
+        },
+        {
+          "type": "text",
+          "text": "COUNT. CHECK. STAGE.",
+          "at": 2,
+          "delay": 0.8,
+          "y": 1120,
+          "size": 64,
+          "color": "red"
+        }
+      ]
+    }
+  ]
+}

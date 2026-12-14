@@ -45,7 +45,7 @@ enum class WStep(val title: String, val icon: ImageVector) {
 }
 
 private val Green = Color(0xFF7BD88F)
-private val Warm = Color(0xFF2B2618)
+internal val Warm = Color(0xFF2B2618)
 
 @Composable
 fun GuidedMode(state: AppState) {
@@ -96,7 +96,7 @@ private fun Stepper(current: WStep, onClick: (WStep) -> Unit) {
 
 /** Title + one-line explanation + content + Back/Next bar. [blockedReason] explains why Next is disabled. */
 @Composable
-private fun StepPage(
+internal fun StepPage(
     title: String, subtitle: String,
     back: (() -> Unit)?, next: (() -> Unit)?, nextLabel: String = "Next",
     blockedReason: String? = null, scroll: Boolean = true,
@@ -124,7 +124,7 @@ private fun StepPage(
 
 /** A big tappable choice card. */
 @Composable
-private fun Choice(icon: ImageVector, title: String, text: String, selected: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun Choice(icon: ImageVector, title: String, text: String, selected: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     Card(modifier.clickable(enabled = enabled, onClick = onClick),
         border = if (selected) BorderStroke(2.dp, Sun) else BorderStroke(1.dp, Color(0xFF3A3A3A)),
         colors = CardDefaults.cardColors(containerColor = if (selected) Warm else MaterialTheme.colorScheme.surfaceVariant)) {
@@ -139,7 +139,7 @@ private fun Choice(icon: ImageVector, title: String, text: String, selected: Boo
 
 /** Shows the running job in plain words, or nothing. */
 @Composable
-private fun Working(state: AppState) {
+internal fun Working(state: AppState) {
     val jobs by state.jobs.collectAsState()
     val j = jobs.firstOrNull { it.status == JobStatus.RUNNING } ?: return
     Card(colors = CardDefaults.cardColors(containerColor = Warm)) {
@@ -159,14 +159,14 @@ private fun Working(state: AppState) {
 }
 
 @Composable
-private fun Tip(text: String) {
+internal fun Tip(text: String) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFF26313A)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Filled.Lightbulb, null, tint = Color(0xFF8EC9FF)); Spacer(Modifier.width(10.dp))
         Text(text, fontSize = 14.sp)
     }
 }
 
-private fun anyRunning(state: AppState) = state.jobs.value.any { it.status == JobStatus.RUNNING }
+internal fun anyRunning(state: AppState) = state.jobs.value.any { it.status == JobStatus.RUNNING }
 
 // ---------- 0. welcome ----------
 

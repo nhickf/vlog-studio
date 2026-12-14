@@ -55,6 +55,15 @@ class Media(private val ff: Ffmpeg, private val projectFolder: File) {
             .mapIndexed { i, f -> Thumb(f, i * every.toDouble()) }
     }
 
+    /** Frames of any video every [everySec] s into [dir] (cached). */
+    suspend fun framesOf(video: File, everySec: Double, dir: File, durationSec: Double, onProgress: (Float) -> Unit = {}): List<Thumb> {
+        dir.mkdirs()
+        if (dir.listFiles()?.none { it.name.startsWith("f_") } != false)
+            ff.run(listOf("-i", video.path, "-vf", "fps=1/${Ffmpeg.s(everySec)},scale=320:-2", "-q:v", "4", File(dir, "f_%05d.jpg").path),
+                durationSec, onProgress)
+        return dir.listFiles { f -> f.name.startsWith("f_") }.orEmpty().sortedBy { it.name }.mapIndexed { i, f -> Thumb(f, i * everySec) }
+    }
+
     /** A single frame as JPEG bytes (used for review and thumbnails). */
     suspend fun frame(source: File, atSec: Double, width: Int = 960): ByteArray {
         val out = File.createTempFile("vs_frame", ".jpg")

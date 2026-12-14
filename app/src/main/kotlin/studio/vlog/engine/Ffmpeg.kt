@@ -29,10 +29,11 @@ class Ffmpeg(configuredPath: String) {
         onProgress: (Float) -> Unit = {},
         onLog: (String) -> Unit = {},
         feed: ((OutputStream) -> Unit)? = null,
+        cwd: File? = null,
     ) = withContext(Dispatchers.IO) {
         val cmd = listOf(ffmpeg.path, "-hide_banner", "-nostats", "-progress", "pipe:1", "-y") + args
         onLog("> ffmpeg " + args.joinToString(" ") { if (it.contains(' ')) "\"$it\"" else it }.take(600))
-        val p = ProcessBuilder(cmd).start()
+        val p = ProcessBuilder(cmd).apply { cwd?.let { directory(it) } }.start()
         val err = StringBuilder()
         val errThread = thread(isDaemon = true) {
             p.errorStream.bufferedReader().forEachLine { line ->

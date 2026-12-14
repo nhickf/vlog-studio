@@ -49,7 +49,7 @@ fun App(state: AppState) {
         UpdateBanner(state)
         Box(Modifier.weight(1f)) {
             if (settings.advancedMode) AdvancedApp(state)
-            else Box(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 16.dp)) { GuidedMode(state) }
+            else Box(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 16.dp)) { GuidedRoot(state) }
         }
         message?.let {
             Row(Modifier.fillMaxWidth().background(Color(0xFF33302A)).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -72,6 +72,11 @@ fun TopBar(state: AppState) {
             Text("Vlog Studio", fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
             project?.let { Text("  ·  ${it.name}", color = Color.Gray) }
             Spacer(Modifier.weight(1f))
+            val gmode by state.gmode.collectAsState()
+            if (!settings.advancedMode && gmode != GMode.HOME) {
+                OutlinedButton({ state.gmode.value = GMode.HOME }) { Icon(Icons.Filled.Home, null); Spacer(Modifier.width(6.dp)); Text("Home") }
+                Spacer(Modifier.width(16.dp))
+            }
             Text("Guided", color = if (!settings.advancedMode) Sun else Color.Gray, fontSize = 14.sp)
             Switch(settings.advancedMode, { state.saveSettings(settings.copy(advancedMode = it)) }, Modifier.padding(horizontal = 8.dp))
             Text("Advanced", color = if (settings.advancedMode) Sun else Color.Gray, fontSize = 14.sp)
