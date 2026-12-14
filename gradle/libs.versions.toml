@@ -1,0 +1,17 @@
+[versions]
+kotlin = "2.2.20"
+compose = "1.9.0"
+coroutines = "1.10.2"
+serialization = "1.9.0"
+opencv = "4.9.0-0"
+
+[libraries]
+coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "coroutines" }
+serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
+opencv = { module = "org.openpnp:opencv", version.ref = "opencv" }
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+compose = { id = "org.jetbrains.compose", version.ref = "compose" }

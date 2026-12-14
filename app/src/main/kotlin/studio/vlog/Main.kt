@@ -1,0 +1,109 @@
+package studio.vlog
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import studio.vlog.ui.*
+
+fun main() = application {
+    val state = remember { AppState() }
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Vlog Studio",
+        state = rememberWindowState(width = 1440.dp, height = 920.dp),
+    ) {
+        MaterialTheme(colorScheme = darkColorScheme(primary = Sun, onPrimary = Ink, secondary = Sun)) {
+            Surface(Modifier.fillMaxSize()) { App(state) }
+        }
+    }
+}
+
+private val icons: Map<Screen, ImageVector> = mapOf(
+    Screen.PROJECT to Icons.Filled.Folder, Screen.CUT to Icons.Filled.ContentCut, Screen.PRIVACY to Icons.Filled.Face,
+    Screen.MUSIC to Icons.Filled.MusicNote, Screen.EXPORT to Icons.Filled.Movie, Screen.SHORTS to Icons.Filled.Smartphone,
+    Screen.PUBLISH to Icons.Filled.Upload, Screen.SETTINGS to Icons.Filled.Settings,
+)
+
+@Composable
+fun App(state: AppState) {
+    val screen by state.screen.collectAsState()
+    val project by state.project.collectAsState()
+    val message by state.message.collectAsState()
+    Row(Modifier.fillMaxSize()) {
+        NavigationRail {
+            Spacer(Modifier.height(8.dp))
+            Screen.entries.forEach { s ->
+                NavigationRailItem(
+                    selected = s == screen, onClick = { state.screen.value = s },
+                    enabled = s == Screen.PROJECT || s == Screen.SETTINGS || project != null,
+                    icon = { Icon(icons.getValue(s), s.title) }, label = { Text(s.title) },
+                )
+            }
+        }
+        Column(Modifier.weight(1f).fillMaxHeight()) {
+            Box(Modifier.weight(1f).fillMaxWidth().padding(20.dp)) {
+                when (screen) {
+                    Screen.PROJECT -> ProjectScreen(state)
+                    Screen.CUT -> CutScreen(state)
+                    Screen.PRIVACY -> PrivacyScreen(state)
+                    Screen.MUSIC -> MusicScreen(state)
+                    Screen.EXPORT -> ExportScreen(state)
+                    Screen.SHORTS -> ShortsScreen(state)
+                    Screen.PUBLISH -> PublishScreen(state)
+                    Screen.SETTINGS -> SettingsScreen(state)
+                }
+            }
+            message?.let {
+                Row(Modifier.fillMaxWidth().background(Color(0xFF33302A)).padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(it, Modifier.weight(1f))
+                    TextButton({ state.message.value = null }) { Text("OK") }
+                }
+            }
+            JobsPanel(state)
+        }
+    }
+}
+
+@Composable
+fun JobsPanel(state: AppState) {
+    val jobs by state.jobs.collectAsState()
+    if (jobs.isEmpty()) return
+    var expanded by remember { mutableStateOf<String?>(null) }
+    Surface(tonalElevation = 3.dp) {
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 260.dp).padding(horizontal = 16.dp, vertical = 8.dp)) {
+            items(jobs, key = { it.id }) { j ->
+                Column(Modifier.padding(vertical = 4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val color = when (j.status) {
+                            JobStatus.RUNNING -> Sun; JobStatus.DONE -> Color(0xFF7BD88F)
+                            JobStatus.FAILED -> Color(0xFFFF6B6B); JobStatus.CANCELLED -> Color.Gray
+                        }
+                        Text(j.title, Modifier.width(260.dp), color = color)
+                        LinearProgressIndicator({ j.progress }, Modifier.weight(1f).padding(horizontal = 12.dp))
+                        Text(j.step, Modifier.width(380.dp), maxLines = 1, fontSize = 12.sp)
+                        if (j.status == JobStatus.RUNNING) TextButton({ state.cancel(j.id) }) { Text("Cancel") }
+                        TextButton({ expanded = if (expanded == j.id) null else j.id }) { Text("Log") }
+                    }
+                    if (expanded == j.id) Text(j.log.takeLast(12).joinToString("\n").ifBlank { "(no log yet)" },
+                        fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = Color.LightGray)
+                }
+            }
+        }
+    }
+}

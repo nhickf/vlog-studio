@@ -1,0 +1,58 @@
+name: Build Windows installer
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Fetch face model (YuNet, Apache-2.0)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force app/src/main/resources/models | Out-Null
+          Invoke-WebRequest -Uri "https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx" -OutFile app/src/main/resources/models/yunet.onnx
+          $size = (Get-Item app/src/main/resources/models/yunet.onnx).Length
+          if ($size -lt 100000) { throw "YuNet download looks wrong ($size bytes)" }
+
+      - name: Version
+        id: ver
+        shell: pwsh
+        run: |
+          $v = "1.0.${{ github.run_number }}"
+          if ("${{ github.ref_type }}" -eq "tag") { $v = "${{ github.ref_name }}".TrimStart("v") }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Test
+        run: ./gradlew :app:test --stacktrace
+
+      - name: Package MSI
+        run: ./gradlew :app:packageMsi -PappVersion=${{ steps.ver.outputs.version }} --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VlogStudio-${{ steps.ver.outputs.version }}
+          path: app/build/compose/binaries/main/msi/*.msi
+
+      - name: Release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" (Get-ChildItem app/build/compose/binaries/main/msi/*.msi).FullName --title "Vlog Studio ${{ github.ref_name }}" --generate-notes
