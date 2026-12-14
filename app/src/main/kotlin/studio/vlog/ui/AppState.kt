@@ -10,7 +10,7 @@ import java.io.File
 import java.util.UUID
 
 enum class Screen(val title: String) {
-    PROJECT("Footage"), CUT("Cut"), PRIVACY("Privacy"), MUSIC("Music"),
+    DASHBOARD("Home"), PROJECT("Footage"), CUT("Cut"), PRIVACY("Privacy"), MUSIC("Music"),
     EXPORT("Export"), SHORTS("Shorts"), PUBLISH("Publish"), SETTINGS("Settings")
 }
 
@@ -25,7 +25,7 @@ class AppState {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val settings = MutableStateFlow(SettingsStore.load())
     val project = MutableStateFlow<Project?>(null)
-    val screen = MutableStateFlow(Screen.PROJECT)
+    val screen = MutableStateFlow(Screen.DASHBOARD)
     val jobs = MutableStateFlow<List<JobInfo>>(emptyList())
     val message = MutableStateFlow<String?>(null)
     /** Bumped when files on disk change so images reload. */
@@ -99,31 +99,34 @@ class AppState {
         val p = (existing ?: Project(name = folder.name, folder = folder.path)).copy(clips = fixed)
         ProjectStore.save(p); project.value = p
         saveSettings(settings.value.copy(recentProjects = (listOf(folder.path) + settings.value.recentProjects).distinct().take(8)))
-        screen.value = Screen.PROJECT
+        screen.value = Screen.DASHBOARD
     }
 
-    fun prepare() = launchJob("Make previews & thumbnails") {
-        val p = project.value ?: return@launchJob
+    // Each step is a suspend function so the Dashboard's Auto-edit can chain them in one job.
+    // [from]..[to] is the slice of the job's progress bar the step uses.
+
+    private suspend fun Reporter.doPrepare(from: Float = 0f, to: Float = 1f) {
+        val p = project.value ?: return
         val media = media(p)
+        val n = p.clips.size.coerceAtLeast(1)
+        fun at(x: Float) = from + (to - from) * x
         p.clips.forEachIndexed { i, c ->
-            val base = i.toFloat() / p.clips.size; val span = 1f / p.clips.size
-            step("Preview ${c.fileName}", base)
-            media.makePreview(c, { progress(base + it * span * 0.85f) }, this::log)
+            val base = i.toFloat() / n; val span = 1f / n
+            step("Preview ${c.fileName}", at(base))
+            media.makePreview(c, { progress(at(base + it * span * 0.85f)) }, this::log)
             step("Thumbnails ${c.fileName}")
-            media.makeThumbs(c, 4, { progress(base + span * 0.85f + it * span * 0.15f) }, this::log)
+            media.makeThumbs(c, 4, { progress(at(base + span * 0.85f + it * span * 0.15f)) }, this::log)
             revision.update { it + 1 }
         }
     }
 
-    fun suggestCut(brief: String, minutes: Double) = launchJob("Claude: suggest a cut") {
-        val p = project.value ?: return@launchJob
+    private suspend fun Reporter.doSuggest(brief: String, minutes: Double, from: Float = 0f, to: Float = 1f) {
+        val p = project.value ?: return
         val s = settings.value
-        step("Sending contact sheets to Claude…", 0.2f)
+        step("Claude is looking at your clips…", from + (to - from) * 0.2f)
         val plan = Claude(s.anthropicApiKey, s.claudeModel).suggestCut(p, media(p), brief, minutes)
         val segs = Claude.toSegments(plan, p)
-        step("Got ${segs.size} shots", 0.9f)
-        var t = 0.0
-        val starts = segs.map { seg -> t.also { t += seg.outDuration } }
+        require(segs.isNotEmpty()) { "Claude returned no shots. Try again or add shots by hand." }
         updateProject {
             it.copy(
                 segments = segs,
@@ -135,44 +138,65 @@ class AppState {
                 ),
             )
         }
-        log("Cut: ${segs.size} shots, %.1f min".format(starts.lastOrNull()?.plus(segs.last().outDuration)?.div(60) ?: 0.0))
-        screen.value = Screen.CUT
+        log("Cut: ${segs.size} shots, %.1f min".format(segs.sumOf { it.outDuration } / 60))
+        step("Got ${segs.size} shots", to)
     }
 
-    fun buildBlur(onlyMasks: Boolean = false) = launchJob(if (onlyMasks) "Rebuild blur masks" else "Find faces & build blur") {
-        val p = project.value ?: return@launchJob
+    private suspend fun Reporter.doBlur(from: Float = 0f, to: Float = 1f) {
+        val p = project.value ?: return
         val faces = faces(p)
         val segs = p.segments.filter { it.blur != BlurMode.NONE }
+        fun at(x: Float) = from + (to - from) * x
         segs.forEachIndexed { i, seg ->
             val clip = p.clip(seg.clipId)
             val base = i.toFloat() / segs.size; val span = 1f / segs.size
-            step("Faces in ${clip.id} ${Ffmpeg.s(seg.inSec)}-${Ffmpeg.s(seg.outSec)}s", base)
-            val scan = faces.scan(clip, seg) { progress(base + it * span * 0.7f) }
+            step("Faces in ${clip.id} ${Ffmpeg.s(seg.inSec)}-${Ffmpeg.s(seg.outSec)}s", at(base))
+            val scan = faces.scan(clip, seg) { progress(at(base + it * span * 0.7f)) }
             step("Blur mask ${seg.id}")
-            faces.writeMask(clip, seg, scan, { progress(base + span * 0.7f + it * span * 0.3f) }, this::log)
+            faces.writeMask(clip, seg, scan, { progress(at(base + span * 0.7f + it * span * 0.3f)) }, this::log)
         }
+        revision.update { it + 1 }
     }
 
-    fun renderVlog() = launchJob("Render vlog") {
-        val p = project.value ?: return@launchJob
+    private suspend fun Reporter.doRender(from: Float = 0f, to: Float = 1f) {
+        val p = project.value ?: return
         val out = outputVlogFile(p)
-        Renderer(ff(), faces(p), p, this::log).renderVlog(out) { s, pr -> step(s, pr) }
+        Renderer(ff(), faces(p), p, this::log).renderVlog(out) { s, pr -> step(s, from + (to - from) * pr) }
         updateProject { it.copy(lastRender = out.path) }
         message.value = "Saved: ${out.path}"
     }
 
-    fun renderShorts() = launchJob("Render Shorts") {
-        val p = project.value ?: return@launchJob
+    private suspend fun Reporter.doShorts(from: Float = 0f, to: Float = 1f) {
+        val p = project.value ?: return
         val vlog = p.lastRender?.let(::File)?.takeIf { it.exists() } ?: error("Render the vlog first - Shorts are cut from it.")
-        val dir = File(settings.value.outputFolder, "${p.name} Shorts")
+        val dir = shortsFolder(p)
+        val n = p.shorts.size.coerceAtLeast(1)
         p.shorts.forEachIndexed { i, sh ->
-            step("Short ${i + 1}/${p.shorts.size}", i.toFloat() / p.shorts.size)
+            step("Short ${i + 1}/${p.shorts.size}", from + (to - from) * i / n)
             Renderer(ff(), faces(p), p, this::log).renderShort(vlog, sh, File(dir, "${sh.id}.mp4")) {
-                progress((i + it) / p.shorts.size)
+                progress(from + (to - from) * (i + it) / n)
             }
         }
         message.value = "Shorts saved in ${dir.path}"
     }
+
+    fun prepare() = launchJob("Make previews & thumbnails") { doPrepare() }
+    fun suggestCut(brief: String, minutes: Double) = launchJob("Claude: suggest a cut") { doSuggest(brief, minutes); screen.value = Screen.CUT }
+    fun buildBlur(onlyMasks: Boolean = false) = launchJob(if (onlyMasks) "Rebuild blur masks" else "Find faces & build blur") { doBlur() }
+    fun renderVlog() = launchJob("Render vlog") { doRender() }
+    fun renderShorts() = launchJob("Render Shorts") { doShorts() }
+
+    /** One click: previews → Claude cut → face blur → render → Shorts. */
+    fun autoEdit(brief: String, minutes: Double, withShorts: Boolean) = launchJob("Auto-edit") {
+        doPrepare(0f, 0.15f)
+        doSuggest(brief, minutes, 0.15f, 0.22f)
+        doBlur(0.22f, 0.40f)
+        doRender(0.40f, if (withShorts) 0.92f else 1f)
+        if (withShorts && project.value?.shorts?.isNotEmpty() == true) doShorts(0.92f, 1f)
+        step("Done - review the cut and blur, then re-render only what changed", 1f)
+    }
+
+    fun shortsFolder(p: Project) = File(settings.value.outputFolder, "${p.name} Shorts")
 
     fun makeThumbnail(atSec: Double, big: List<String>, small: String, onDone: (File) -> Unit) = launchJob("Make thumbnail") {
         val p = project.value ?: return@launchJob

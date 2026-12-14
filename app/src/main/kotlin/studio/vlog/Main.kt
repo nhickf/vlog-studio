@@ -34,6 +34,7 @@ fun main() = application {
 }
 
 private val icons: Map<Screen, ImageVector> = mapOf(
+    Screen.DASHBOARD to Icons.Filled.Dashboard,
     Screen.PROJECT to Icons.Filled.Folder, Screen.CUT to Icons.Filled.ContentCut, Screen.PRIVACY to Icons.Filled.Face,
     Screen.MUSIC to Icons.Filled.MusicNote, Screen.EXPORT to Icons.Filled.Movie, Screen.SHORTS to Icons.Filled.Smartphone,
     Screen.PUBLISH to Icons.Filled.Upload, Screen.SETTINGS to Icons.Filled.Settings,
@@ -50,7 +51,7 @@ fun App(state: AppState) {
             Screen.entries.forEach { s ->
                 NavigationRailItem(
                     selected = s == screen, onClick = { state.screen.value = s },
-                    enabled = s == Screen.PROJECT || s == Screen.SETTINGS || project != null,
+                    enabled = s == Screen.DASHBOARD || s == Screen.PROJECT || s == Screen.SETTINGS || project != null,
                     icon = { Icon(icons.getValue(s), s.title) }, label = { Text(s.title) },
                 )
             }
@@ -58,6 +59,7 @@ fun App(state: AppState) {
         Column(Modifier.weight(1f).fillMaxHeight()) {
             Box(Modifier.weight(1f).fillMaxWidth().padding(20.dp)) {
                 when (screen) {
+                    Screen.DASHBOARD -> DashboardScreen(state)
                     Screen.PROJECT -> ProjectScreen(state)
                     Screen.CUT -> CutScreen(state)
                     Screen.PRIVACY -> PrivacyScreen(state)

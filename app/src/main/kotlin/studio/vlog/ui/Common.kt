@@ -72,9 +72,11 @@ fun chooseFile(title: String, vararg ext: String): File? {
     return if (fc.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) fc.selectedFile else null
 }
 
-fun openInExplorer(file: File) = runCatching {
-    if (studio.vlog.engine.Ffmpeg.isWindows && file.isFile) ProcessBuilder("explorer.exe", "/select,", file.path).start()
-    else java.awt.Desktop.getDesktop().open(if (file.isDirectory) file else file.parentFile)
+fun openInExplorer(file: File) {
+    runCatching {
+        if (studio.vlog.engine.Ffmpeg.isWindows && file.isFile) ProcessBuilder("explorer.exe", "/select,", file.path).start()
+        else java.awt.Desktop.getDesktop().open(if (file.isDirectory) file else file.parentFile)
+    }
 }
 
 @Composable
