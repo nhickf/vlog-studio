@@ -45,3 +45,15 @@ class UpdaterTest {
         kotlin.test.assertFalse(studio.vlog.engine.Updater.isNewer("9.9.9", "dev"))
     }
 }
+
+class ClaudeSheetTest {
+    @Test fun evenlyNeverOutOfBounds() {
+        for (size in listOf(0, 1, 47, 48, 49, 146, 1000)) {
+            val items = (0 until size).toList()
+            val picked = studio.vlog.ai.Claude.evenly(items, 48)
+            kotlin.test.assertEquals(minOf(size, 48), picked.size)
+            kotlin.test.assertTrue(picked.all { it in items })
+            if (size > 0) kotlin.test.assertEquals(0, picked.first())
+        }
+    }
+}

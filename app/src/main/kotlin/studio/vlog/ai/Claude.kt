@@ -53,7 +53,7 @@ class Claude(private val apiKey: String, private val model: String) {
 
     /** A labelled grid of thumbnails for one clip (up to 48 frames) as JPEG base64. */
     private fun sheet(thumbs: List<Media.Thumb>): String {
-        val pick = if (thumbs.size <= 48) thumbs else thumbs.indices.map { thumbs[it * thumbs.size / 48] }.distinct().take(48)
+        val pick = evenly(thumbs, 48)
         val cols = 8; val tw = 240; val th = 135
         val rows = (pick.size + cols - 1) / cols
         val img = BufferedImage(cols * tw, rows.coerceAtLeast(1) * th, BufferedImage.TYPE_INT_RGB)
@@ -107,6 +107,10 @@ Reply with JSON only:
     }
 
     companion object {
+        /** Up to [n] items spread evenly across [items] (first item always included). */
+        fun <T> evenly(items: List<T>, n: Int): List<T> =
+            if (items.size <= n) items else (0 until n).map { items[(it.toLong() * items.size / n).toInt()] }
+
         fun toSegments(plan: Plan, p: Project): List<Segment> = plan.segments.mapIndexedNotNull { i, s ->
             val clip = p.clips.firstOrNull { it.id.equals(s.clip, true) } ?: return@mapIndexedNotNull null
             val a = s.start.coerceIn(0.0, clip.durationSec); val b = s.end.coerceIn(a + 0.5, clip.durationSec)

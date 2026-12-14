@@ -129,6 +129,8 @@ class AppState {
         val fixed = clips.map { c -> if (known.containsKey(c.path)) c else c.copy(id = "C${++n}").also { used += it.id } }
         val p = (existing ?: Project(name = folder.name, folder = folder.path)).copy(clips = fixed)
         ProjectStore.save(p); project.value = p
+        if (videos.isNotEmpty() && videos.all { it.nameWithoutExtension.endsWith("_540p") })
+            message.value = "These look like small preview copies (540p). For full quality, open the folder with your original clips instead."
         saveSettings(settings.value.copy(recentProjects = (listOf(folder.path) + settings.value.recentProjects).distinct().take(8)))
         screen.value = Screen.DASHBOARD
         if (autoPrepare) doPrepareIfNeeded()
