@@ -20,8 +20,9 @@ It runs the same pipeline used for *Vlog 1 – Daily life of a father*, so you c
 - **ffmpeg**: *Settings → Install ffmpeg* uses `winget install Gyan.FFmpeg`
 - Optional: an Anthropic API key for *Suggest cut with Claude* (Settings)
 
-## Install
-Download the latest `Vlog Studio-x.y.z.msi` from the Actions artifacts or Releases.
+## Install & updates
+Install the latest `Vlog Studio-x.y.z.msi` from **Releases** once. After that the app updates itself: every push to `main` publishes a release, and the app shows **Update & restart**.
+While the repo is private, add a fine-grained GitHub token (Contents: read-only on this repo) in *Settings → Updates*.
 
 ## Build
 ```

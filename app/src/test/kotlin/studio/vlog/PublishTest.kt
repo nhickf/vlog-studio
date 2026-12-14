@@ -35,3 +35,13 @@ class PublishTest {
         assertEquals(20.0, p.totalDuration, 1e-9)
     }
 }
+
+class UpdaterTest {
+    @Test fun versions() {
+        kotlin.test.assertTrue(studio.vlog.engine.Updater.isNewer("1.0.12", "1.0.9"))
+        kotlin.test.assertTrue(studio.vlog.engine.Updater.isNewer("1.1.0", "1.0.99"))
+        kotlin.test.assertFalse(studio.vlog.engine.Updater.isNewer("1.0.9", "1.0.9"))
+        kotlin.test.assertFalse(studio.vlog.engine.Updater.isNewer("1.0.8", "1.0.9"))
+        kotlin.test.assertFalse(studio.vlog.engine.Updater.isNewer("9.9.9", "dev"))
+    }
+}

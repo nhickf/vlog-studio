@@ -10,6 +10,8 @@ data class AppSettings(
     val claudeModel: String = "claude-sonnet-5-5",
     val recentProjects: List<String> = emptyList(),
     val outputFolder: String = File(System.getProperty("user.home"), "Videos").path,
+    val githubToken: String = "",              // read-only token while the repo is private
+    val autoCheckUpdates: Boolean = true,
 )
 
 object SettingsStore {

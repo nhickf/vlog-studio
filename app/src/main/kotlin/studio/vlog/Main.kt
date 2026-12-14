@@ -57,6 +57,7 @@ fun App(state: AppState) {
             }
         }
         Column(Modifier.weight(1f).fillMaxHeight()) {
+            UpdateBanner(state)
             Box(Modifier.weight(1f).fillMaxWidth().padding(20.dp)) {
                 when (screen) {
                     Screen.DASHBOARD -> DashboardScreen(state)
@@ -107,5 +108,20 @@ fun JobsPanel(state: AppState) {
                 }
             }
         }
+    }
+}
+
+@Composable
+fun UpdateBanner(state: AppState) {
+    val upd by state.update.collectAsState()
+    var hidden by remember { mutableStateOf<String?>(null) }
+    val r = upd ?: return
+    if (hidden == r.version) return
+    Row(Modifier.fillMaxWidth().background(Color(0xFF2B2618)).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.SystemUpdate, null, tint = Sun); Spacer(Modifier.width(10.dp))
+        Text("Vlog Studio ${r.version} is ready (you have ${studio.vlog.engine.Updater.currentVersion}).", Modifier.weight(1f))
+        TextButton({ hidden = r.version }) { Text("Later") }
+        Button({ state.installUpdate() }) { Text("Update & restart") }
     }
 }

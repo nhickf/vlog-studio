@@ -277,6 +277,21 @@ fun SettingsScreen(state: AppState) {
         OutlinedTextField(s.claudeModel, { state.saveSettings(s.copy(claudeModel = it.trim())) }, label = { Text("Model") }, singleLine = true, modifier = Modifier.width(320.dp))
         Hint("Get a key at console.anthropic.com. It is stored in your user folder (.vlogstudio/settings.json). Each suggestion sends small thumbnail sheets, not your videos.")
         Spacer(Modifier.height(20.dp))
+        Text("Updates", fontSize = 18.sp)
+        val updStatus by state.updateStatus.collectAsState()
+        val upd by state.update.collectAsState()
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Installed version: ${studio.vlog.engine.Updater.currentVersion}", Modifier.weight(1f))
+            Checkbox(s.autoCheckUpdates, { state.saveSettings(s.copy(autoCheckUpdates = it)) }); Text("Check when the app starts")
+            Spacer(Modifier.width(12.dp))
+            OutlinedButton({ state.checkForUpdates() }) { Text("Check now") }
+            if (upd != null) { Spacer(Modifier.width(8.dp)); Button({ state.installUpdate() }) { Text("Install ${upd!!.version}") } }
+        }
+        if (updStatus.isNotBlank()) Hint(updStatus)
+        OutlinedTextField(s.githubToken, { state.saveSettings(s.copy(githubToken = it.trim())) }, label = { Text("GitHub token (read-only, needed while the repo is private)") },
+            visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+        Hint("GitHub → Settings → Developer settings → Fine-grained tokens → Generate: Repository access = only nhickf/vlog-studio, Permissions → Contents: Read-only. Not needed if the repo is public.")
+        Spacer(Modifier.height(20.dp))
         Text("Output", fontSize = 18.sp)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(s.outputFolder, Modifier.weight(1f))

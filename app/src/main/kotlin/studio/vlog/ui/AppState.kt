@@ -30,6 +30,37 @@ class AppState {
     val message = MutableStateFlow<String?>(null)
     /** Bumped when files on disk change so images reload. */
     val revision = MutableStateFlow(0)
+    val update = MutableStateFlow<Updater.Release?>(null)
+    val updateStatus = MutableStateFlow("")
+
+    init { if (settings.value.autoCheckUpdates) checkForUpdates(silent = true) }
+
+    fun checkForUpdates(silent: Boolean = false) {
+        scope.launch {
+            updateStatus.value = "Checking…"
+            runCatching { Updater.latest(settings.value.githubToken) }
+                .onSuccess { r ->
+                    val newer = r != null && Updater.isNewer(r.version)
+                    update.value = if (newer) r else null
+                    updateStatus.value = when {
+                        Updater.currentVersion == "dev" -> "Running from source (dev) - updates are for the installed app."
+                        newer -> "Version ${r!!.version} is available."
+                        else -> "You're up to date (${Updater.currentVersion})."
+                    }
+                }
+                .onFailure { e -> updateStatus.value = e.message ?: "Update check failed"; if (!silent) message.value = updateStatus.value }
+        }
+    }
+
+    fun installUpdate() = launchJob("Update Vlog Studio") {
+        val r = update.value ?: return@launchJob
+        step("Downloading ${r.version}…", 0f)
+        val msi = Updater.download(r, settings.value.githubToken) { progress(it * 0.95f) }
+        step("Installing - the app will close and reopen", 1f)
+        if (jobs.value.any { it.status == JobStatus.RUNNING && it.title != "Update Vlog Studio" })
+            error("Wait for running jobs to finish (or cancel them) before updating.")
+        Updater.installAndRestart(msi)
+    }
 
     fun ff() = Ffmpeg(settings.value.ffmpegPath)
     fun media(p: Project = project.value!!) = Media(ff(), File(p.folder))

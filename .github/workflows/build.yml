@@ -53,6 +53,17 @@ jobs:
           name: VlogStudio-${{ steps.ver.outputs.version }}
           path: app/build/compose/binaries/main/msi/*.msi
 
+      - name: Publish update (every push to main)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ github.event.head_commit.message }}
+        run: |
+          $v = "${{ steps.ver.outputs.version }}"
+          $msi = (Get-ChildItem app/build/compose/binaries/main/msi/*.msi).FullName
+          gh release create "v$v" $msi --target "${{ github.sha }}" --title "Vlog Studio $v" --notes "$env:NOTES" --latest --repo ${{ github.repository }}
+
       - name: Attach installer to release
         if: github.event_name == 'release'
         shell: pwsh
