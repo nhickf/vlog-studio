@@ -29,7 +29,7 @@ Download the latest `Vlog Studio-x.y.z.msi` from the Actions artifacts or Releas
 ./gradlew :app:packageMsi       # Windows installer (on Windows)
 ```
 CI downloads the YuNet face model (`app/src/main/resources/models/yunet.onnx`, Apache-2.0, from opencv_zoo). For a local build, put it there yourself.
-Push a tag `v1.2.3` to publish a release with the MSI.
+Publish a GitHub release (tag `v1.2.3`); CI builds and attaches the MSI.
 
 ## Project files
 Everything the app makes lives in `<footage folder>/.vlogstudio/`: `project.json`, previews, thumbnails, face scans, masks and rendered shots (the cache). Final videos go to your output folder (default: `Videos`).
